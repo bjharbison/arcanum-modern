@@ -453,6 +453,11 @@ impl App {
                 return;
             }
         }
+        if cfg!(renaissance_no_updates) {
+            self.log("update check disabled at build time (RENAISSANCE_UPDATES=off)");
+            self.set_phase(Phase::Skipped);
+            return;
+        }
         let release = match self.latest() {
             Ok(r) => r,
             Err(e) => {

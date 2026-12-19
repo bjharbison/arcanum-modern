@@ -84,6 +84,14 @@ unless `SDL_RENDER_DRIVER` was explicitly selected. Set
 `RENAISSANCE_LAUNCHER_SOFTWARE=1` to use software rendering for the launcher
 without changing the game renderer.
 
+## Disabling automatic updates
+
+Build with `RENAISSANCE_UPDATES=off` to produce a launcher that never checks
+GitHub for updates; it shows "Ready to play the installed version." and logs
+the skip. `on` or unset keeps automatic updates. This fork's `build.sh`
+defaults to `off`; run `RENAISSANCE_UPDATES=on ./build.sh` to restore them.
+Language packs and the UAP download still work when you request them.
+
 ## Feedback
 
 The Feedbacks tab sends a message of 10–2000 characters to the developer through
