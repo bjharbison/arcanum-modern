@@ -44,6 +44,7 @@ workflow does not run every probe. Preserve these alongside the tests in `tests/
 - [Save and crash diagnostics](save-diagnostics.md)
 - [Combat diagnostics](combat-diagnostics.md)
 - [Follower animation diagnostics](follower-diagnostics.md)
+- [Graphics overhaul: renderer and roadmap](graphics-overhaul.md)
 - [WorldED build instructions](worlded-build.md)
 
 Documentation describes current behavior, interfaces, constraints and reusable
