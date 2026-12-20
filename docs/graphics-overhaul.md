@@ -77,7 +77,7 @@ portraits (`modern_portrait_import.inc`) set `SDL_SCALEMODE_LINEAR` explicitly.
 Each item is a separate pull request. Status is tracked in the pull requests
 and in this list; an item is ticked only after it is merged.
 
-1. [ ] Renderer audit and roadmap (this document).
+1. [ ] Renderer audit and roadmap (this document). PR open #1.
 2. [ ] **World scaling setting**: *Smooth (original)*, *Sharp pixels* (`SDL_SCALEMODE_PIXELART`), *Nearest*. Applied to the world texture in `tig_video_flip()`. Adds an "Image quality" group to Options → Graphics.
 3. [ ] **Sharper UI and portrait scaling**: same choice for cursor, portraits, slides and HD map textures; integer-scale menu background where possible. Depends on 2.
 4. [ ] **Shader upscaling (optional)**: an edge-aware filter (sharp-bilinear or xBR-class) through `SDL_GPURenderState`, with automatic fallback to item 2 when the GPU renderer is unavailable. Depends on 2.
