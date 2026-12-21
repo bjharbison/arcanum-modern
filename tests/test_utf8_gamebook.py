@@ -185,6 +185,10 @@ code += r'''
 typedef struct {int cap,rate;} ProgressionRules;
 static int text_scale,button_scale;
 static bool follow_camera,skip_map_generation,settings_loaded;
+/* World scaling has its own test; only its settings line is parsed here. */
+typedef enum { TIG_VIDEO_WORLD_SCALING_SMOOTH, TIG_VIDEO_WORLD_SCALING_COUNT=3 } TigVideoWorldScaling;
+static TigVideoWorldScaling world_scaling;
+static void tig_video_set_world_scaling(TigVideoWorldScaling scaling){(void)scaling;}
 static char configured_encoding[GAME_TEXT_ENCODING_NAME_CAPACITY];
 static const char* encoding_source;
 static void modern_progression_set_rules(ProgressionRules rules,bool save) {(void)rules;(void)save;}
