@@ -445,6 +445,9 @@ static void check_gamepad_ui(void)
     /* Reach camera mode exclusively through vertical input, including when
      * borderless mode disables the entire resolution row. */
     while(modern_graphics.selected.mode!=1)check_pad_tap(SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
+    check_pad_tap(SDL_GAMEPAD_BUTTON_DPAD_DOWN);assert(pad_focus_nodes[pad_focus_index].action==459);
+    check_pad_tap(SDL_GAMEPAD_BUTTON_DPAD_RIGHT);assert(world_scaling==TIG_VIDEO_WORLD_SCALING_SHARP);
+    check_pad_tap(SDL_GAMEPAD_BUTTON_DPAD_LEFT);assert(world_scaling==TIG_VIDEO_WORLD_SCALING_SMOOTH);
     check_pad_tap(SDL_GAMEPAD_BUTTON_DPAD_DOWN);assert(pad_focus_nodes[pad_focus_index].action==446);
     check_pad_tap(SDL_GAMEPAD_BUTTON_DPAD_DOWN);assert(pad_focus_nodes[pad_focus_index].action==429);
     bool camera_before=follow_camera;

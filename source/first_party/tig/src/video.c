@@ -259,6 +259,28 @@ void tig_video_set_overlay(void (*draw)(SDL_Renderer*))
     native_overlay = draw;
 }
 
+static TigVideoWorldScaling world_scaling = TIG_VIDEO_WORLD_SCALING_SMOOTH;
+
+void tig_video_set_world_scaling(TigVideoWorldScaling scaling)
+{
+    if (scaling >= 0 && scaling < TIG_VIDEO_WORLD_SCALING_COUNT) world_scaling = scaling;
+}
+
+/* Both sharp filters drop source pixels when the raster is larger than the
+ * output (zoomed out), so reducing always stays bilinear. */
+static SDL_ScaleMode world_scale_mode(int raster_width, int raster_height, int output_width, int output_height)
+{
+    if (output_width < raster_width || output_height < raster_height) return SDL_SCALEMODE_LINEAR;
+    switch (world_scaling) {
+    case TIG_VIDEO_WORLD_SCALING_SHARP:
+        return SDL_SCALEMODE_PIXELART;
+    case TIG_VIDEO_WORLD_SCALING_PIXELATED:
+        return SDL_SCALEMODE_NEAREST;
+    default:
+        return SDL_SCALEMODE_LINEAR;
+    }
+}
+
 // 0x51F8F0
 int tig_video_flip(void)
 {
@@ -276,6 +298,11 @@ int tig_video_flip(void)
     bool world = SDL_GetRenderLogicalPresentation(renderer, &width, &height, &mode)
         && mode == SDL_LOGICAL_PRESENTATION_STRETCH;
     if (world) SDL_SetRenderLogicalPresentation(renderer, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
+    int output_width, output_height;
+    if (SDL_GetRenderOutputSize(renderer, &output_width, &output_height)) {
+        SDL_SetTextureScaleMode(tig_video_state.texture,
+            world_scale_mode(tig_video_state.surface->w, tig_video_state.surface->h, output_width, output_height));
+    }
     SDL_RenderTexture(renderer, tig_video_state.texture, NULL, NULL);
     if (world) SDL_SetRenderLogicalPresentation(renderer, width, height, mode);
 
