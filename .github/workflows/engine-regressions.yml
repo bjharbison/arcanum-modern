@@ -26,6 +26,7 @@ jobs:
             /source/first_party/tig/src/file.c
             /source/first_party/tig/src/font.c
             /source/first_party/tig/src/video.c
+            /source/first_party/tig/src/mouse.c
             /source/first_party/tig/include/tig/video.h
             /source/first_party/tig/include/tig/font.h
             /source/first_party/tig/include/tig/color.h
@@ -45,6 +46,9 @@ jobs:
       - name: Check world scaling filters and saved setting
         if: ${{ !cancelled() }}
         run: python3 tests/test_world_scaling.py
+      - name: Check art scaling for interface icons, portraits and cursor
+        if: ${{ !cancelled() }}
+        run: python3 tests/test_art_scaling.py
       - name: Check combat clicks, movement and diagnostics
         if: ${{ !cancelled() }}
         run: |

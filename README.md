@@ -285,10 +285,12 @@ range from 75% to 150% and default to 100%. The journal’s **A− / A+** contro
 change only the reading size. Long labels wrap or show their full text on hover.
 F9’s original interface keeps its native fonts.
 
-In **Options → Graphics**, **World scaling** controls how the world is enlarged
-when you zoom in or play below your screen’s resolution. **Smooth** is the
-original soft look, **Sharp** keeps pixels crisp with softened edges, and
-**Pixelated** shows hard square pixels. Zooming out always uses smooth scaling.
+In **Options → Graphics**, **Art scaling** controls how the game’s original
+art is enlarged: the world when you zoom in or play below your screen’s
+resolution, and the cursor, item icons and classic portraits in the interface.
+**Smooth** is the original soft look, **Sharp** keeps pixels crisp with softened
+edges, and **Pixelated** shows hard square pixels. Reduced images always use
+smooth scaling.
 
 In **Options → Game**, choose the progression rules for single-player games.
 Changes from the main menu set defaults for new games. Changes during play

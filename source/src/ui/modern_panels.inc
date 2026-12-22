@@ -570,6 +570,7 @@ static void written_book_picture(const char* text,SDL_FRect rect,int offset,int 
     SDL_FRect src={0,(top-dst.y)/scale,art->width,(bottom-top)/scale};
     dst.y=top;dst.h=bottom-top;
     SDL_SetTextureColorMod(art->texture,INK.r,INK.g,INK.b);
+    art_scale(art,src.w,src.h,dst.w,dst.h);
     SDL_RenderTexture(renderer,art->texture,&src,&dst);
     SDL_SetTextureColorMod(art->texture,255,255,255);
 }

@@ -266,9 +266,9 @@ void tig_video_set_world_scaling(TigVideoWorldScaling scaling)
     if (scaling >= 0 && scaling < TIG_VIDEO_WORLD_SCALING_COUNT) world_scaling = scaling;
 }
 
-/* Both sharp filters drop source pixels when the raster is larger than the
+/* Both sharp filters drop source pixels when the image is larger than the
  * output (zoomed out), so reducing always stays bilinear. */
-static SDL_ScaleMode world_scale_mode(int raster_width, int raster_height, int output_width, int output_height)
+static SDL_ScaleMode world_scale_mode(float raster_width, float raster_height, float output_width, float output_height)
 {
     if (output_width < raster_width || output_height < raster_height) return SDL_SCALEMODE_LINEAR;
     switch (world_scaling) {
@@ -279,6 +279,28 @@ static SDL_ScaleMode world_scale_mode(int raster_width, int raster_height, int o
     default:
         return SDL_SCALEMODE_LINEAR;
     }
+}
+
+/* The same choice for game art drawn by the native interface (icons,
+ * portraits, cursor). The destination is in the renderer's current
+ * coordinates; logical presentation and render scale convert it to output
+ * pixels, so a frame drawn at its native size stays unfiltered. */
+SDL_ScaleMode tig_video_art_scale_mode(SDL_Renderer* renderer, float src_width, float src_height, float dst_width, float dst_height)
+{
+    float scale_x = 1.0f, scale_y = 1.0f;
+    if (!SDL_GetRenderScale(renderer, &scale_x, &scale_y)) scale_x = scale_y = 1.0f;
+    int logical_width, logical_height;
+    SDL_RendererLogicalPresentation mode;
+    SDL_FRect presentation;
+    if (SDL_GetRenderLogicalPresentation(renderer, &logical_width, &logical_height, &mode)
+        && mode != SDL_LOGICAL_PRESENTATION_DISABLED && logical_width > 0 && logical_height > 0
+        && SDL_GetRenderLogicalPresentationRect(renderer, &presentation)) {
+        scale_x *= presentation.w / logical_width;
+        scale_y *= presentation.h / logical_height;
+    }
+    /* Ignore float noise so an exact 1:1 draw is not treated as a reduction. */
+    return world_scale_mode(src_width, src_height,
+        dst_width * scale_x + 0.01f, dst_height * scale_y + 0.01f);
 }
 
 // 0x51F8F0

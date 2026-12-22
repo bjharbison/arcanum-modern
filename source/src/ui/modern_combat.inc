@@ -178,7 +178,7 @@ static void tactical_portrait(int64_t actor,SDL_FRect rect)
             tig_video_buffer_destroy(buffer);
         }
     }
-    if(i<32)fitted_texture(tactical_portraits[i].texture,tactical_portraits[i].width,tactical_portraits[i].height,rect);
+    if(i<32)fitted_texture(tactical_portraits[i].texture,tactical_portraits[i].width,tactical_portraits[i].height,rect,true);
 }
 
 static bool tactical_active(void) {return combat_tactical_enabled() && combat_turn_based_is_active();}

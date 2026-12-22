@@ -123,6 +123,7 @@ int tig_video_blit(TigVideoBuffer* src_video_buffer, TigRect* src_rect, TigRect*
 int tig_video_fill(const TigRect* rect, tig_color_t color);
 int tig_video_flip(void);
 void tig_video_set_world_scaling(TigVideoWorldScaling scaling);
+SDL_ScaleMode tig_video_art_scale_mode(SDL_Renderer* renderer, float src_width, float src_height, float dst_width, float dst_height);
 void tig_video_set_overlay(void (*draw)(SDL_Renderer*));
 void tig_video_set_cursor_overlay(void (*draw)(SDL_Renderer*));
 bool tig_video_has_cursor_overlay(void);

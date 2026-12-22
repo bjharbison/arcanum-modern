@@ -872,6 +872,8 @@ void tig_mouse_display_native(SDL_Renderer* renderer, float x, float y, float sc
         SDL_FRect source = {0, 0, tig_mouse_state.frame.width, tig_mouse_state.frame.height};
         SDL_FRect destination = {x - tig_mouse_state.offset_x * scale,
             y - tig_mouse_state.offset_y * scale, source.w * scale, source.h * scale};
+        SDL_SetTextureScaleMode(tig_mouse_native_texture, tig_video_art_scale_mode(renderer,
+            source.w, source.h, destination.w, destination.h));
         SDL_RenderTexture(renderer, tig_mouse_native_texture, &source, &destination);
     }
 }

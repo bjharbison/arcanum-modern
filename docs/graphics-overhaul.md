@@ -49,7 +49,7 @@ portraits (`modern_portrait_import.inc`) set `SDL_SCALEMODE_LINEAR` explicitly.
 - **Scaling filter.** The original presentation uses SDL3's default,
   `SDL_SCALEMODE_LINEAR`: soft edges at any zoom above 100%. The bundled SDL
   3.4.8 offers `SDL_SCALEMODE_PIXELART` (sharp, anti-aliased pixel edges),
-  see [World scaling](#world-scaling).
+  see [Art scaling](#art-scaling).
 - **Renderer selection.** The launcher requests Vulkan on Linux, including
   Steam Deck, and falls back to the software renderer if Vulkan crashes at
   startup. `build.sh` compiles SDL without desktop OpenGL, so running the engine
@@ -80,8 +80,8 @@ Each item is a separate pull request. Status is tracked in the pull requests
 and in this list; an item is ticked only after it is merged.
 
 1. [ ] Renderer audit and roadmap (this document). PR open #1.
-2. [ ] **World scaling setting**: *Smooth* (original), *Sharp* (`SDL_SCALEMODE_PIXELART`), *Pixelated* (nearest). Applied to the world texture in `tig_video_flip()`. PR open #2. See [World scaling](#world-scaling).
-3. [ ] **Sharper UI and portrait scaling**: same choice for cursor, portraits, slides and HD map textures; integer-scale menu background where possible. Depends on 2.
+2. [ ] **World scaling setting** (labelled *Art scaling* from item 3): *Smooth* (original), *Sharp* (`SDL_SCALEMODE_PIXELART`), *Pixelated* (nearest). Applied to the world texture in `tig_video_flip()`. PR open #2. See [Art scaling](#art-scaling).
+3. [ ] **Sharper UI and portrait scaling**: the same choice for game art drawn by the Renaissance interface (cursor, item and interface icons, classic portraits). Depends on 2. PR open (branch `graphics/ui-art-scaling`). See [Interface art](#interface-art).
 4. [ ] **Shader upscaling (optional)**: an edge-aware filter (sharp-bilinear or xBR-class) through `SDL_GPURenderState`, with automatic fallback to item 2 when the GPU renderer is unavailable. Depends on 2.
 5. [ ] **Smoother light blending**: higher-precision colour lerp and ordered dithering in the light tint path. Setting: *Original* / *Smooth*.
 6. [ ] **Colour grading**: optional LUT (`.cube` in the player's game folder) and saturation/contrast presets applied once per frame. Default off.
@@ -91,9 +91,9 @@ and in this list; an item is ticked only after it is merged.
 10. [ ] **`tools/hd-art/` pipeline**: local script (Apple Silicon, Python, Real-ESRGAN-class model via ComfyUI or MLX) that extracts frames from the player's installation, upscales them with alpha and palette care, and writes the override folder. Outputs are gitignored and never committed. Depends on the folder layout of 9.
 11. [ ] **Steam Deck graphics preset**: one action that selects tested values for items 2–9 at 1280×800. Depends on the items it configures.
 
-## World scaling
+## Art scaling
 
-**Options → Graphics → World scaling**, stored as `WorldScaling` in
+**Options → Graphics → Art scaling**, stored as `WorldScaling` in
 `modern-ui/settings.ini` (0–2). It applies immediately.
 
 | Value | Filter | Look when enlarged |
@@ -112,7 +112,8 @@ and in this list; an item is ticked only after it is merged.
 - Cost: no CPU work and no extra pass. *Sharp* adds a few shader instructions
   per output pixel in the existing full-screen draw. Not yet measured on a Deck.
 - The filter covers everything in the world raster, including classic (F9)
-  interface art. The Renaissance interface and cursor are drawn separately.
+  interface art, and the game art drawn by the Renaissance interface (see
+  [Interface art](#interface-art)).
 
 Deck checklist:
 
@@ -122,6 +123,43 @@ Deck checklist:
 3. Return to 100% zoom: the three values should look the same.
 4. Zoom out fully: no missing lines or sparkling, whatever the value.
 5. Restart the game and confirm the value was kept and 60 fps still holds.
+
+### Interface art
+
+The Renaissance interface draws some original game art itself, at the
+interface scale rather than through the world raster. These draws follow the
+same setting:
+
+- the cursor (`tig_mouse_display_native()`) and the interface cursor drawn
+  over menus and panels;
+- item and interface icons decoded from ART (`art_get()`): inventory, hotkeys,
+  the clock and written book pictures;
+- classic BMP portraits in the character sheet and tactical combat panel.
+
+`tig_video_art_scale_mode()` converts the destination to output pixels
+(logical presentation × render scale) and applies the rule above: enlarged
+draws use the chosen filter, 1:1 draws are unaffected and reduced draws stay
+bilinear. Each draw sets the filter, because one texture can be enlarged in
+one panel and reduced in another.
+
+Not affected: HD portrait and inventory PNGs, save thumbnails, fonts, the
+interface's own PNG artwork (menu background, HUD, death slide), movies and HD
+map tiles. These are high-resolution images or are usually reduced, where a
+sharp filter would only add aliasing. Weapons drawn rotated in hotkey slots
+stay bilinear, because nearest sampling makes rotated pixel art jagged.
+
+Cost: one filter change per affected draw, no extra pass and no CPU pixel
+work.
+
+Deck checklist:
+
+1. With *Sharp*, open the inventory and character sheet: item icons and the
+   portrait should show crisp pixels instead of a soft blur.
+2. Move the mouse cursor (or the gamepad cursor) over the world and over a
+   menu: both cursors should be crisp with *Sharp* and *Pixelated*.
+3. Check the clock in the top bar and a hotkey slot holding a long weapon: no
+   seams in the clock, and the rotated weapon stays smooth.
+4. Switch back to *Smooth*: icons, portraits and cursor look as before.
 
 ## Testing on Steam Deck
 

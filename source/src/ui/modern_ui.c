@@ -101,6 +101,7 @@ typedef struct ArtTexture {
     tig_art_id_t id;
     SDL_Texture* texture;
     int width, height;
+    bool pixel_art; /* Decoded from ART, not an HD PNG replacement. */
 } ArtTexture;
 
 typedef struct Button {
@@ -784,6 +785,14 @@ static SDL_Texture* art_inventory_png(tig_art_id_t id, int* width, int* height)
     return texture;
 }
 
+/* Every draw of a shared art texture sets its filter, because the same
+ * texture can be enlarged in one place and reduced or rotated in another. */
+static void art_scale(ArtTexture* art,float src_w,float src_h,float dst_w,float dst_h)
+{
+    SDL_SetTextureScaleMode(art->texture,art->pixel_art
+        ? tig_video_art_scale_mode(renderer,src_w,src_h,dst_w,dst_h) : SDL_SCALEMODE_LINEAR);
+}
+
 static ArtTexture* art_get(tig_art_id_t id)
 {
     for (int i=0;i<art_count;i++) if (arts[i].id==id) return &arts[i];
@@ -817,7 +826,7 @@ static ArtTexture* art_get(tig_art_id_t id)
         pixels[y*fd.width+x]=(p&0xFFFFFF)==(ci.background_color&0xFFFFFF) ? 0 : (p|0xFF000000);
     }
     ArtTexture* art=&arts[art_count++];
-    art->id=id;art->width=fd.width;art->height=fd.height;
+    art->id=id;art->width=fd.width;art->height=fd.height;art->pixel_art=true;
     art->texture=rgba_texture(fd.width,fd.height,pixels);
     free(pixels);tig_video_buffer_unlock(vb);tig_video_buffer_destroy(vb);
     return art;
@@ -849,6 +858,7 @@ static ArtDrawResult draw_art_id(tig_art_id_t id, SDL_FRect rect, bool fit)
         rect.x+=(rect.w-art->width*s)/2;rect.y+=(rect.h-art->height*s)/2;
         rect.w=art->width*s;rect.h=art->height*s;
     }
+    art_scale(art,art->width,art->height,rect.w,rect.h);
     return SDL_RenderTexture(renderer,art->texture,NULL,&rect)
         ? ART_DRAW_SUBMITTED : ART_DRAW_SUBMISSION_REFUSED;
 }
@@ -1491,6 +1501,7 @@ static void draw_quickslot_item(Hotkey* hk, SDL_FRect r)
         /* Fit a long blade diagonally, away from the lower-left key label. */
         float h = fminf(r.w,r.h) * 1.15f, w = h * gear->width / gear->height;
         SDL_FRect dst = {r.x+(r.w-w)/2,r.y+(r.h-h)/2,w,h};
+        SDL_SetTextureScaleMode(gear->texture, SDL_SCALEMODE_LINEAR); /* Sharp filters alias at 45°. */
         SDL_RenderTextureRotated(renderer, gear->texture, NULL, &dst, -45, NULL, SDL_FLIP_NONE);
     } else {
         ArtTexture* art = empty ? art_get(icon) : NULL;
@@ -1784,12 +1795,16 @@ static SDL_Texture* texture_from_buffer(TigVideoBuffer* buffer, float* width, fl
     return texture;
 }
 
-static void fitted_texture(SDL_Texture* texture,float width,float height,SDL_FRect rect)
+/* pixel_art: original game art, which follows the Art scaling setting.
+ * HD replacements and save thumbnails keep smooth scaling. */
+static void fitted_texture(SDL_Texture* texture,float width,float height,SDL_FRect rect,bool pixel_art)
 {
     if(!texture || width<=0 || height<=0) return;
     float scale=fminf(rect.w/width,rect.h/height);
     rect.x+=(rect.w-width*scale)/2;rect.y+=(rect.h-height*scale)/2;
     rect.w=width*scale;rect.h=height*scale;
+    SDL_SetTextureScaleMode(texture,pixel_art
+        ? tig_video_art_scale_mode(renderer,width,height,rect.w,rect.h) : SDL_SCALEMODE_LINEAR);
     SDL_RenderTexture(renderer,texture,NULL,&rect);
 }
 
@@ -1876,8 +1891,8 @@ static void draw_portrait(int number,SDL_FRect rect)
     }
     fill(rect,(SDL_Color){17,12,9,255});outline(rect,GOLD);
     rect.x+=5;rect.y+=5;rect.w-=10;rect.h-=10;
-    if (hd->texture) fitted_texture(hd->texture, hd->width, hd->height, rect);
-    else fitted_texture(portrait_texture, portrait_width, portrait_height, rect);
+    if (hd->texture) fitted_texture(hd->texture, hd->width, hd->height, rect, false);
+    else fitted_texture(portrait_texture, portrait_width, portrait_height, rect, true);
 }
 
 /* Wrap at Unicode character boundaries, preserving text and explicit newlines.
@@ -2106,7 +2121,7 @@ static void draw_load_menu(void)
         }
     } else {
         fill(preview,(SDL_Color){15,10,8,255});
-        fitted_texture(save_texture,thumbnail_width,thumbnail_height,preview);outline(preview,MUTED);
+        fitted_texture(save_texture,thumbnail_width,thumbnail_height,preview,false);outline(preview,MUTED);
     }
     if(save) {
         text_draw(2,game_text(save->pc_name),right,y+422,GOLD);
@@ -2364,7 +2379,7 @@ static void draw_menu(void)
         option_choice(ox,y+230,ow,tr("Résolution","Resolution"),resolution,412,413,resize,resize,resize);
         if(g->selected.mode==1)text_draw(0,tr("Le plein écran sans bordure utilise la résolution du bureau.","Borderless fullscreen uses the desktop resolution."),ox,y+274,MUTED);
         const char* scalings[]={tr("Lissée","Smooth"),tr("Nette","Sharp"),tr("Pixelisée","Pixelated")};
-        option_choice(ox,y+304,ow,tr("Mise à l’échelle","World scaling"),scalings[world_scaling],458,459,
+        option_choice(ox,y+304,ow,tr("Mise à l’échelle","Art scaling"),scalings[world_scaling],458,459,
             !pending && world_scaling>0,!pending && world_scaling<TIG_VIDEO_WORLD_SCALING_COUNT-1,!pending);
         option_row(ox,y+350,ow,tr("Cartes HD","HD maps"),true);
         option_button((SDL_FRect){ox+option_label_width(ow),y+353,ow-option_label_width(ow),36},446,

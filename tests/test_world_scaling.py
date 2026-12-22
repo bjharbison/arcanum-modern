@@ -19,7 +19,7 @@ def between(source, start, end):
 
 
 enum = re.search(r'typedef enum TigVideoWorldScaling \{.*?\} TigVideoWorldScaling;', header, re.S).group()
-scaling = between(video, 'static TigVideoWorldScaling world_scaling', '// 0x51F8F0')
+scaling = between(video, 'static TigVideoWorldScaling world_scaling', '/* The same choice for game art')
 save = between(ui, 'static void save_settings(void)\n{', '\nstatic void load_settings(void)\n{')
 load = between(ui, 'static void load_settings(void)\n{', '\nstatic void activate(int action)')
 action = between(ui, 'case 458:case 459:', 'case 476:case 477')
