@@ -81,7 +81,7 @@ and in this list; an item is ticked only after it is merged.
 
 1. [ ] Renderer audit and roadmap (this document). PR open #1.
 2. [ ] **World scaling setting** (labelled *Art scaling* from item 3): *Smooth* (original), *Sharp* (`SDL_SCALEMODE_PIXELART`), *Pixelated* (nearest). Applied to the world texture in `tig_video_flip()`. PR open #2. See [Art scaling](#art-scaling).
-3. [ ] **Sharper UI and portrait scaling**: the same choice for game art drawn by the Renaissance interface (cursor, item and interface icons, classic portraits). Depends on 2. PR open (branch `graphics/ui-art-scaling`). See [Interface art](#interface-art).
+3. [ ] **Sharper UI and portrait scaling**: the same choice for game art drawn by the Renaissance interface (cursor, item and interface icons, classic portraits). Depends on 2. PR open #3. See [Interface art](#interface-art).
 4. [ ] **Shader upscaling (optional)**: an edge-aware filter (sharp-bilinear or xBR-class) through `SDL_GPURenderState`, with automatic fallback to item 2 when the GPU renderer is unavailable. Depends on 2.
 5. [ ] **Smoother light blending**: higher-precision colour lerp and ordered dithering in the light tint path. Setting: *Original* / *Smooth*.
 6. [ ] **Colour grading**: optional LUT (`.cube` in the player's game folder) and saturation/contrast presets applied once per frame. Default off.
