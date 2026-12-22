@@ -105,6 +105,15 @@ typedef struct TigVideoBufferSaveToBmpInfo {
     /* 010C */ TigRect* rect;
 } TigVideoBufferSaveToBmpInfo;
 
+/* How the world raster is enlarged to the window. The values are stored in
+ * settings.ini, so keep their order. */
+typedef enum TigVideoWorldScaling {
+    TIG_VIDEO_WORLD_SCALING_SMOOTH, /* Bilinear, the original look. */
+    TIG_VIDEO_WORLD_SCALING_SHARP, /* Pixel-art shader: crisp pixels, soft seams. */
+    TIG_VIDEO_WORLD_SCALING_PIXELATED, /* Nearest neighbour. */
+    TIG_VIDEO_WORLD_SCALING_COUNT,
+} TigVideoWorldScaling;
+
 int tig_video_init(TigInitInfo* init_info);
 void tig_video_exit(void);
 int tig_video_window_get(SDL_Window** window_ptr);
@@ -113,6 +122,8 @@ void tig_video_display_fps(void);
 int tig_video_blit(TigVideoBuffer* src_video_buffer, TigRect* src_rect, TigRect* dst_rect);
 int tig_video_fill(const TigRect* rect, tig_color_t color);
 int tig_video_flip(void);
+void tig_video_set_world_scaling(TigVideoWorldScaling scaling);
+SDL_ScaleMode tig_video_art_scale_mode(SDL_Renderer* renderer, float src_width, float src_height, float dst_width, float dst_height);
 void tig_video_set_overlay(void (*draw)(SDL_Renderer*));
 void tig_video_set_cursor_overlay(void (*draw)(SDL_Renderer*));
 bool tig_video_has_cursor_overlay(void);

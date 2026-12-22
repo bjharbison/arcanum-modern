@@ -64,6 +64,7 @@ static void top_bar_clock(SDL_FRect r,DateTime now)
         int width=SDL_min(art->width-offset,remaining);
         SDL_FRect src={offset,0,width,30};
         SDL_FRect dst={r.x+drawn*r.w/128,r.y,width*r.w/128,r.h};
+        art_scale(art,src.w,src.h,dst.w,dst.h);
         SDL_RenderTexture(renderer,art->texture,&src,&dst);
         remaining-=width;drawn+=width;offset=0;
     }
@@ -73,6 +74,7 @@ static void top_bar_clock(SDL_FRect r,DateTime now)
             /* Limit the original marker to the clock aperture. */
             float w=fminf(pointer->width,68),h=fminf(pointer->height,29);
             SDL_FRect src={0,0,w,h},dst={r.x+60*r.w/128,r.y+r.h/30,w*r.w/128,h*r.h/30};
+            art_scale(pointer,src.w,src.h,dst.w,dst.h);
             SDL_RenderTexture(renderer,pointer->texture,&src,&dst);
         }
     }

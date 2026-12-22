@@ -101,6 +101,7 @@ typedef struct ArtTexture {
     tig_art_id_t id;
     SDL_Texture* texture;
     int width, height;
+    bool pixel_art; /* Decoded from ART, not an HD PNG replacement. */
 } ArtTexture;
 
 typedef struct Button {
@@ -176,6 +177,7 @@ static int button_scale = 100;
 static float text_size(void) { return 20*text_scale/100.0f; }
 static float text_line_height(void) { return 27*text_scale/100.0f; }
 static bool follow_camera;
+static TigVideoWorldScaling world_scaling;
 static ModernPadState gamepad;
 static bool pad_pause_request;
 static bool save_directory_open;
@@ -783,6 +785,14 @@ static SDL_Texture* art_inventory_png(tig_art_id_t id, int* width, int* height)
     return texture;
 }
 
+/* Every draw of a shared art texture sets its filter, because the same
+ * texture can be enlarged in one place and reduced or rotated in another. */
+static void art_scale(ArtTexture* art,float src_w,float src_h,float dst_w,float dst_h)
+{
+    SDL_SetTextureScaleMode(art->texture,art->pixel_art
+        ? tig_video_art_scale_mode(renderer,src_w,src_h,dst_w,dst_h) : SDL_SCALEMODE_LINEAR);
+}
+
 static ArtTexture* art_get(tig_art_id_t id)
 {
     for (int i=0;i<art_count;i++) if (arts[i].id==id) return &arts[i];
@@ -816,7 +826,7 @@ static ArtTexture* art_get(tig_art_id_t id)
         pixels[y*fd.width+x]=(p&0xFFFFFF)==(ci.background_color&0xFFFFFF) ? 0 : (p|0xFF000000);
     }
     ArtTexture* art=&arts[art_count++];
-    art->id=id;art->width=fd.width;art->height=fd.height;
+    art->id=id;art->width=fd.width;art->height=fd.height;art->pixel_art=true;
     art->texture=rgba_texture(fd.width,fd.height,pixels);
     free(pixels);tig_video_buffer_unlock(vb);tig_video_buffer_destroy(vb);
     return art;
@@ -848,6 +858,7 @@ static ArtDrawResult draw_art_id(tig_art_id_t id, SDL_FRect rect, bool fit)
         rect.x+=(rect.w-art->width*s)/2;rect.y+=(rect.h-art->height*s)/2;
         rect.w=art->width*s;rect.h=art->height*s;
     }
+    art_scale(art,art->width,art->height,rect.w,rect.h);
     return SDL_RenderTexture(renderer,art->texture,NULL,&rect)
         ? ART_DRAW_SUBMITTED : ART_DRAW_SUBMISSION_REFUSED;
 }
@@ -1490,6 +1501,7 @@ static void draw_quickslot_item(Hotkey* hk, SDL_FRect r)
         /* Fit a long blade diagonally, away from the lower-left key label. */
         float h = fminf(r.w,r.h) * 1.15f, w = h * gear->width / gear->height;
         SDL_FRect dst = {r.x+(r.w-w)/2,r.y+(r.h-h)/2,w,h};
+        SDL_SetTextureScaleMode(gear->texture, SDL_SCALEMODE_LINEAR); /* Sharp filters alias at 45°. */
         SDL_RenderTextureRotated(renderer, gear->texture, NULL, &dst, -45, NULL, SDL_FLIP_NONE);
     } else {
         ArtTexture* art = empty ? art_get(icon) : NULL;
@@ -1783,12 +1795,16 @@ static SDL_Texture* texture_from_buffer(TigVideoBuffer* buffer, float* width, fl
     return texture;
 }
 
-static void fitted_texture(SDL_Texture* texture,float width,float height,SDL_FRect rect)
+/* pixel_art: original game art, which follows the Art scaling setting.
+ * HD replacements and save thumbnails keep smooth scaling. */
+static void fitted_texture(SDL_Texture* texture,float width,float height,SDL_FRect rect,bool pixel_art)
 {
     if(!texture || width<=0 || height<=0) return;
     float scale=fminf(rect.w/width,rect.h/height);
     rect.x+=(rect.w-width*scale)/2;rect.y+=(rect.h-height*scale)/2;
     rect.w=width*scale;rect.h=height*scale;
+    SDL_SetTextureScaleMode(texture,pixel_art
+        ? tig_video_art_scale_mode(renderer,width,height,rect.w,rect.h) : SDL_SCALEMODE_LINEAR);
     SDL_RenderTexture(renderer,texture,NULL,&rect);
 }
 
@@ -1875,8 +1891,8 @@ static void draw_portrait(int number,SDL_FRect rect)
     }
     fill(rect,(SDL_Color){17,12,9,255});outline(rect,GOLD);
     rect.x+=5;rect.y+=5;rect.w-=10;rect.h-=10;
-    if (hd->texture) fitted_texture(hd->texture, hd->width, hd->height, rect);
-    else fitted_texture(portrait_texture, portrait_width, portrait_height, rect);
+    if (hd->texture) fitted_texture(hd->texture, hd->width, hd->height, rect, false);
+    else fitted_texture(portrait_texture, portrait_width, portrait_height, rect, true);
 }
 
 /* Wrap at Unicode character boundaries, preserving text and explicit newlines.
@@ -2105,7 +2121,7 @@ static void draw_load_menu(void)
         }
     } else {
         fill(preview,(SDL_Color){15,10,8,255});
-        fitted_texture(save_texture,thumbnail_width,thumbnail_height,preview);outline(preview,MUTED);
+        fitted_texture(save_texture,thumbnail_width,thumbnail_height,preview,false);outline(preview,MUTED);
     }
     if(save) {
         text_draw(2,game_text(save->pc_name),right,y+422,GOLD);
@@ -2357,27 +2373,29 @@ static void draw_menu(void)
     } else {
         option_section(ox,y+145,ow,tr("Affichage","Display"));
         const char* modes[]={tr("Fenêtre","Windowed"),tr("Plein écran sans bordure","Borderless fullscreen"),tr("Plein écran exclusif","Exclusive fullscreen")};
-        option_choice(ox,y+186,ow,tr("Mode d’affichage","Display mode"),modes[g->selected.mode],410,411,!pending,!pending,!pending);
+        option_choice(ox,y+184,ow,tr("Mode d’affichage","Display mode"),modes[g->selected.mode],410,411,!pending,!pending,!pending);
         char resolution[64];snprintf(resolution,sizeof(resolution),"%d × %d",g->selected.width,g->selected.height);
         bool resize=!pending && g->count>1 && g->selected.mode!=1;
-        option_choice(ox,y+234,ow,tr("Résolution","Resolution"),resolution,412,413,resize,resize,resize);
-        if(g->selected.mode==1)text_draw(0,tr("Le plein écran sans bordure utilise la résolution du bureau.","Borderless fullscreen uses the desktop resolution."),ox,y+281,MUTED);
-
-        option_row(ox,y+310,ow,tr("Cartes HD","HD maps"),true);
-        option_button((SDL_FRect){ox+option_label_width(ow),y+313,ow-option_label_width(ow),36},446,
+        option_choice(ox,y+230,ow,tr("Résolution","Resolution"),resolution,412,413,resize,resize,resize);
+        if(g->selected.mode==1)text_draw(0,tr("Le plein écran sans bordure utilise la résolution du bureau.","Borderless fullscreen uses the desktop resolution."),ox,y+274,MUTED);
+        const char* scalings[]={tr("Lissée","Smooth"),tr("Nette","Sharp"),tr("Pixelisée","Pixelated")};
+        option_choice(ox,y+304,ow,tr("Mise à l’échelle","Art scaling"),scalings[world_scaling],458,459,
+            !pending && world_scaling>0,!pending && world_scaling<TIG_VIDEO_WORLD_SCALING_COUNT-1,!pending);
+        option_row(ox,y+350,ow,tr("Cartes HD","HD maps"),true);
+        option_button((SDL_FRect){ox+option_label_width(ow),y+353,ow-option_label_width(ow),36},446,
             tr("Générer (environ 8 Go)","Generate (about 8 GB)"),false,!pending);
-        option_section(ox,y+365,ow,tr("Déplacements","Movement"));
-        option_row(ox,y+405,ow,tr("Mode de caméra","Camera mode"),true);
-        option_button((SDL_FRect){ox+option_label_width(ow),y+408,206,36},429,follow_camera?tr("Vue suivie","Follow Camera"):tr("Libre","Free"),false,!pending);
+        option_section(ox,y+405,ow,tr("Déplacements","Movement"));
+        option_row(ox,y+442,ow,tr("Mode de caméra","Camera mode"),true);
+        option_button((SDL_FRect){ox+option_label_width(ow),y+445,206,36},429,follow_camera?tr("Vue suivie","Follow Camera"):tr("Libre","Free"),false,!pending);
         text_draw(0,follow_camera?tr("Les touches de direction configurées déplacent le personnage.","Your movement keys move the character."):
-            tr("Les touches de direction configurées déplacent la caméra.","Your movement keys pan the camera."),ox,y+448,MUTED);
-        option_section(ox,y+490,ow,tr("Lisibilité","Readability"));
+            tr("Les touches de direction configurées déplacent la caméra.","Your movement keys pan the camera."),ox,y+489,MUTED);
+        option_section(ox,y+529,ow,tr("Lisibilité","Readability"));
         char scale[32];snprintf(scale,sizeof(scale),"%d %%",text_scale);
-        option_choice(ox,y+530,ow,tr("Taille du texte","Text size"),scale,426,427,!pending && text_scale>75,!pending && text_scale<150,true);
+        option_choice(ox,y+566,ow,tr("Taille du texte","Text size"),scale,426,427,!pending && text_scale>75,!pending && text_scale<150,true);
         snprintf(scale,sizeof(scale),"%d %%",button_scale);
-        option_choice(ox,y+578,ow,tr("Texte des boutons","Button text"),scale,474,475,!pending && button_scale>75,!pending && button_scale<150,true);
-        button_label(1,tr("Aperçu du texte","Text preview"),(SDL_FRect){ox,y+628,option_label_width(ow)-12,42},false,GOLD);
-        option_button((SDL_FRect){ox+option_label_width(ow),y+631,206,36},428,tr("Par défaut","Defaults"),false,!pending && (text_scale!=100 || button_scale!=100));
+        option_choice(ox,y+612,ow,tr("Texte des boutons","Button text"),scale,474,475,!pending && button_scale>75,!pending && button_scale<150,true);
+        button_label(1,tr("Aperçu du texte","Text preview"),(SDL_FRect){ox,y+659,option_label_width(ow)-12,42},false,GOLD);
+        option_button((SDL_FRect){ox+option_label_width(ow),y+662,206,36},428,tr("Par défaut","Defaults"),false,!pending && (text_scale!=100 || button_scale!=100));
     }
     if(options_tab!=0)rule(ox,y+h-116,ow,(SDL_Color){151,114,65,210});
     if(pending){
@@ -2787,6 +2805,13 @@ void modern_ui_menu_tick(void)
             save_settings();
         }
         break;
+    case 458:case 459:
+        if(type==MM_WINDOW_OPTIONS && options_tab<0 && !modern_graphics.deadline) {
+            world_scaling=(TigVideoWorldScaling)SDL_clamp((int)world_scaling+(action==458?-1:1),0,TIG_VIDEO_WORLD_SCALING_COUNT-1);
+            tig_video_set_world_scaling(world_scaling);
+            save_settings();
+        }
+        break;
     case 476:case 477:case 478:case 479:
         if(type==MM_WINDOW_OPTIONS && options_tab==0 && !tig_net_is_active()) {
             bool defaults=!modern_options_in_play();
@@ -3130,6 +3155,7 @@ static void save_settings(void)
         fprintf(f,"TextScale=%d\nButtonTextScale=%d\nLevelCap=%d\nXPGain=%d\n",
             text_scale,button_scale,defaults.cap,defaults.rate);
         fprintf(f,"FollowCamera=%d\nSkipMapGeneration=%d\n",(int)follow_camera,(int)skip_map_generation);
+        fprintf(f,"WorldScaling=%d\n",(int)world_scaling);
         if (*configured_encoding) fprintf(f, "GameEncoding=%s\n", configured_encoding);
         if(fclose(f)==0) SDL_RenamePath("modern-ui/settings.ini.tmp","modern-ui/settings.ini");
     }
@@ -3139,6 +3165,7 @@ static void load_settings(void)
 {
     ProgressionRules defaults={50,100};
     text_scale=100;button_scale=0;follow_camera=false;skip_map_generation=false;
+    world_scaling=TIG_VIDEO_WORLD_SCALING_SMOOTH;
     FILE* file=fopen(GAME_TEXT_SETTINGS_PATH,"r");
     configured_encoding[0] = 0;
     char line[GAME_TEXT_SETTINGS_LINE_CAPACITY];int value,legacy_book=0;bool explicit_scale=false;
@@ -3151,6 +3178,7 @@ static void load_settings(void)
         else if(sscanf(line,"XPGain=%d",&value)==1 && value>=25 && value<=100 && value%25==0)defaults.rate=value;
         else if(sscanf(line,"SkipMapGeneration=%d",&value)==1)skip_map_generation=value==1;
         else if(sscanf(line,"FollowCamera=%d",&value)==1)follow_camera=value==1;
+        else if(sscanf(line,"WorldScaling=%d",&value)==1 && value>=0 && value<TIG_VIDEO_WORLD_SCALING_COUNT)world_scaling=(TigVideoWorldScaling)value;
     }
     if (file) fclose(file);
     const char* env = SDL_getenv(GAME_TEXT_ENCODING_ENV);
@@ -3161,6 +3189,7 @@ static void load_settings(void)
         && SDL_strcasecmp(selection, "windows-1252") && SDL_strcasecmp(selection, "cp1252"))
         encoding_source = "invalid-fallback";
     settings_loaded = true;
+    tig_video_set_world_scaling(world_scaling);
     if(!explicit_scale && legacy_book)text_scale=legacy_book;
     if(!button_scale)button_scale=explicit_scale?text_scale:100;
     modern_progression_set_rules(defaults,true);

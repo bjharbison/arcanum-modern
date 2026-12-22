@@ -130,6 +130,9 @@ static ArtTexture* art_get(tig_art_id_t id)
     reads++;
     return available ? &art : NULL;
 }
+/* The filter choice has its own test (test_art_scaling.py). */
+static void art_scale(ArtTexture* art, float sw, float sh, float dw, float dh)
+{ (void)art; (void)sw; (void)sh; (void)dw; (void)dh; }
 static bool SDL_RenderTexture(void* r, SDL_Texture* tex, const SDL_FRect* src, const SDL_FRect* dest)
 {
     (void)r;
